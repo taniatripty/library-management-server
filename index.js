@@ -93,16 +93,7 @@ async function run() {
     });
 
     // UPDATE book
-    app.put('/allbooks/:id', async (req, res) => {
-      const id = req.params.id;
-      const updatedBook = req.body;
-      const result = await booksCollection.updateOne(
-        { _id: new ObjectId(id) },
-        { $set: updatedBook },
-        { upsert: true }
-      );
-      res.send(result);
-    });
+    
 
     // POST borrow book
     app.post('/borrowbooks', async (req, res) => {
