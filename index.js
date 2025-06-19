@@ -152,15 +152,7 @@ app.put('/allbooks/:id', async (req, res) => {
     });
 
     // GET user's borrowed books (protected)
-    app.get('/borrowbooks', verifyFireBaseToken, async (req, res) => {
-      const email = req.query.email;
-      if (email !== req.decoded.email) {
-        return res.status(403).send({ message: 'Forbidden access' });
-      }
-
-      const result = await borrowCollection.find({ useremail: email }).toArray();
-      res.send(result);
-    });
+    
 
     // DELETE and return a borrowed book
     app.delete('/return-book/:id', async (req, res) => {
