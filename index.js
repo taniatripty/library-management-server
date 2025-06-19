@@ -22,7 +22,7 @@ try {
 const app = express();
 const port = process.env.PORT || 3000;
 
-// Middleware
+
 app.use(cors({
   origin: 'https://libary-management-auth.web.app', 
   credentials: true,
@@ -43,7 +43,7 @@ const client = new MongoClient(uri, {
   },
 });
 
-// Middleware to verify Firebase token
+
 const verifyFireBaseToken = async (req, res, next) => {
   const authHeader = req.headers?.authorization;
   if (!authHeader?.startsWith('Bearer ')) {
@@ -72,7 +72,7 @@ async function run() {
       res.send('Library Management System API');
     });
 
-    // GET all books
+    
     app.get('/allbooks', async (req, res) => {
       const result = await booksCollection.find().toArray();
       res.send(result);
@@ -152,7 +152,15 @@ app.put('/allbooks/:id', async (req, res) => {
     });
 
     // GET user's borrowed books (protected)
-    
+    app.get('/borrowbooks', verifyFireBaseToken, async (req, res) => {
+      const email = req.query.email;
+      if (email !== req.decoded.email) {
+        return res.status(403).send({ message: 'Forbidden access' });
+      }
+
+      const result = await borrowCollection.find({ useremail: email }).toArray();
+      res.send(result);
+    });
 
     // DELETE and return a borrowed book
     app.delete('/return-book/:id', async (req, res) => {
