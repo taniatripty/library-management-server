@@ -29,6 +29,7 @@ app.use(cors({
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
+//app.use(cors())
 
 app.use(express.json());
 
@@ -67,16 +68,154 @@ async function run() {
 
     const booksCollection = client.db('booksdb').collection('bookscollectiondb');
     const borrowCollection = client.db('borrowdb').collection('borrowcollection');
+    const usersCollection = client.db('booksdb').collection('usercollection');
 
     app.get('/', (req, res) => {
       res.send('Library Management System API');
     });
+    
+    app.get('/users', async (req, res) => {
+  try {
+    const users = await usersCollection.find({}).toArray();
+    res.send(users); // send back all users as JSON
+  } catch (error) {
+    console.error('Error fetching users:', error);
+    res.status(500).send({ message: 'Internal Server Error' });
+  }
+});
+
+app.get('/users/:email/role', async (req, res) => { 
+  const email = decodeURIComponent(req.params.email);
+
+  if (!email) {
+    return res.status(400).send({ message: 'Email is required' });
+  }
+
+  try {
+    const user = await usersCollection.findOne({ email });
+
+    if (!user) {
+      return res.status(404).send({ message: 'User not found' });
+    }
+
+    // Return role or default 'user'
+    return res.send({ role: user.role || 'user' });
+  } catch (error) {
+    console.error('Error fetching user role:', error);
+    return res.status(500).send({ message: 'Internal Server Error' });
+  }
+});
+
+app.get('/users/:email', async (req, res) => {
+  const email = decodeURIComponent(req.params.email);
+
+  if (!email) {
+    return res.status(400).send({ message: 'Email is required' });
+  }
+
+  try {
+    const user = await usersCollection.findOne({ email });
+
+    if (!user) {
+      return res.status(404).send({ message: 'User not found' });
+    }
+
+    // Prepare user data to send (exclude sensitive info)
+    const { name, email: userEmail, photo, role } = user;
+
+    res.send({ name, email: userEmail, photo, role: role || 'user' });
+  } catch (error) {
+    console.error('Error fetching user profile:', error);
+    res.status(500).send({ message: 'Internal Server Error' });
+  }
+});
+
+app.patch('/users/:id/role', async (req, res) => {
+  const userId = req.params.id;
+  const { role } = req.body;
+
+  if (!role) {
+    return res.status(400).send({ message: 'Role is required' });
+  }
+
+  try {
+    const result = await usersCollection.updateOne(
+      { _id: new ObjectId(userId) },
+      { $set: { role } }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).send({ message: 'User not found' });
+    }
+
+    return res.send({ message: 'User role updated successfully' });
+  } catch (error) {
+    console.error('Error updating user role:', error);
+    return res.status(500).send({ message: 'Internal Server Error' });
+  }
+});
+
 
     
-    app.get('/allbooks', async (req, res) => {
-      const result = await booksCollection.find().toArray();
-      res.send(result);
+   // Register API
+app.post('/users', async (req, res) => {
+  const { name, email, password,photo } = req.body;
+
+  try {
+    // Check if all fields are provided
+    if (!name || !email ) {
+      return res.status(400).send({ message: 'All fields are required' });
+    }
+
+    // Check if email already exists
+    const existingUser = await usersCollection.findOne({ email });
+    if (existingUser) {
+      return res.status(409).send({ message: 'Email already registered' });
+    }
+
+    // Prepare user data
+    const newUser = {
+      name,
+      email,
+      password, // For real apps, hash this before saving!
+      role: "user",
+      photo,
+      createdAt: new Date().toDateString(),
+      lastLogin: null
+    };
+
+    // Insert new user
+    const result = await usersCollection.insertOne(newUser);
+
+    res.status(201).send({ 
+      message: 'User registered successfully', 
+      insertedId: result.insertedId 
     });
+
+  } catch (error) {
+    console.error('Error registering user:', error);
+    res.status(500).send({ message: 'Internal Server Error' });
+  }
+});
+
+
+
+    // app.get('/allbooks', async (req, res) => {
+    //   const result = await booksCollection.find().toArray();
+    //   res.send(result);
+    // });
+
+    app.get('/allbooks', async (req, res) => {
+  const userEmail = req.query.email;
+
+  let query = {};
+  if (userEmail) {
+    query = { email: userEmail };
+  }
+  
+  const result = await booksCollection.find(query).toArray();
+  res.send(result);
+});
 
    
     app.post('/allbooks', async (req, res) => {
@@ -84,6 +223,29 @@ async function run() {
       const result = await booksCollection.insertOne(newBook);
       res.send(result);
     });
+// Assuming you have your MongoDB collection 'booksCollection'
+
+app.delete('/allbooks/:id', async (req, res) => {
+  try {
+    const id = req.params.id;
+    const { ObjectId } = require('mongodb');
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).send({ message: 'Invalid book ID' });
+    }
+
+    const result = await booksCollection.deleteOne({ _id: new ObjectId(id) });
+
+    if (result.deletedCount === 1) {
+      res.send({ success: true, message: 'Book deleted successfully' });
+    } else {
+      res.status(404).send({ success: false, message: 'Book not found' });
+    }
+  } catch (error) {
+    console.error('Delete book error:', error);
+    res.status(500).send({ success: false, message: 'Server error' });
+  }
+});
 
    
     app.get('/allbooks/:id', async (req, res) => {
@@ -150,6 +312,31 @@ app.put('/allbooks/:id', async (req, res) => {
         res.status(500).send({ success: false, message: "Internal server error" });
       }
     });
+
+    app.get('/allbook', async (req, res) => {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
+
+    const books = await booksCollection.find()
+      .skip(skip)
+      .limit(limit)
+      .toArray();
+
+    const totalBooks = await booksCollection.countDocuments();
+
+    res.send({
+      books,
+      totalPages: Math.ceil(totalBooks / limit),
+      currentPage: page
+    });
+  } catch (error) {
+    console.error('Error fetching books:', error);
+    res.status(500).send({ message: 'Internal server error' });
+  }
+});
+
 
     // GET user's borrowed books (protected)
     app.get('/borrowbooks', verifyFireBaseToken, async (req, res) => {
