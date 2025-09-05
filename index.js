@@ -23,13 +23,14 @@ const app = express();
 const port = process.env.PORT || 3000;
 
 
-app.use(cors({
-  origin: 'https://libary-management-auth.web.app', 
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-}));
-//app.use(cors())
+// app.use(cors({
+//   origin: 'https://libary-management-auth.web.app', 
+//   credentials: true,
+//   methods: ['GET', 'POST', 'PUT', 'DELETE'],
+//   allowedHeaders: ['Content-Type', 'Authorization'],
+// }));
+
+app.use(cors())
 
 app.use(express.json());
 
@@ -200,10 +201,29 @@ app.post('/users', async (req, res) => {
 
 
 
-    // app.get('/allbooks', async (req, res) => {
-    //   const result = await booksCollection.find().toArray();
-    //   res.send(result);
-    // });
+   app.get("/allbook", async (req, res) => {
+  try {
+    let { page, limit } = req.query;
+
+    page = parseInt(page) || 1;      // current page
+    limit = parseInt(limit) || 5;    // books per page
+    const skip = (page - 1) * limit;
+
+    const totalBooks = await booksCollection.countDocuments();
+    const books = await booksCollection.find().skip(skip).limit(limit).toArray();
+
+    res.send({
+      books,
+      totalBooks,
+      totalPages: Math.ceil(totalBooks / limit),
+      currentPage: page,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).send({ message: "Server Error" });
+  }
+});
+
 
     app.get('/allbooks', async (req, res) => {
   const userEmail = req.query.email;
@@ -313,31 +333,12 @@ app.put('/allbooks/:id', async (req, res) => {
       }
     });
 
-    app.get('/allbook', async (req, res) => {
-  try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const skip = (page - 1) * limit;
+ 
 
-    const books = await booksCollection.find()
-      .skip(skip)
-      .limit(limit)
-      .toArray();
-
-    const totalBooks = await booksCollection.countDocuments();
-
-    res.send({
-      books,
-      totalPages: Math.ceil(totalBooks / limit),
-      currentPage: page
-    });
-  } catch (error) {
-    console.error('Error fetching books:', error);
-    res.status(500).send({ message: 'Internal server error' });
-  }
-});
-
-
+    app.get('/borrow',async(req,res)=>{
+      const result=await borrowCollection.find().toArray();
+      return res.send(result)
+    })
     // GET user's borrowed books (protected)
     app.get('/borrowbooks', verifyFireBaseToken, async (req, res) => {
       const email = req.query.email;
